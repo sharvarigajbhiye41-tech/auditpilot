@@ -1,0 +1,9 @@
+anomaly,expected_count
+duplicate_payments,10
+split_payment_groups,6
+ghost_vendors,5
+vendor_employee_bank_overlap,3
+self_approved_payments,8
+sunday_round_payments,12
+trial_balance_gap,1
+prompt_injection_descriptions,4
