@@ -1,0 +1,588 @@
+{
+  "metadata": {
+    "report_id": "AP-20261212-200724",
+    "generated_at": "2026-12-12T20:07:24.077084+00:00",
+    "audit_period": {
+      "start": "2025-04-01 00:00:00",
+      "end": "2026-03-31 00:00:00"
+    },
+    "policy_rule_count": 6,
+    "ai_analysis_available": false,
+    "ai_model": null,
+    "source_of_truth": "deterministic_audit_engine"
+  },
+  "executive_summary": {
+    "total_transactions_analyzed": 6044,
+    "audit_checks_performed": 12,
+    "flagged_findings_count": 9,
+    "total_findings_reported": 11,
+    "risk_distribution": {
+      "Critical": 3,
+      "High": 4,
+      "Medium": 2,
+      "Low": 2
+    },
+    "confirmed_violation_count": 5,
+    "potential_risk_count": 4,
+    "overall_audit_status": "ATTENTION_REQUIRED",
+    "important_observations": [
+      "Analyzed 6,044 ledger transactions spanning 2025-04-01 00:00:00 to 2026-03-31 00:00:00.",
+      "Trial balance imbalance detected: debits exceed credits by INR 1,000.00.",
+      "Benford screening across 6044 amounts showed nonconformity (MAD=0.0587); statistical deviation alone is not proof of fraud.",
+      "financials.csv only contains 'date' and 'revenue'. Margin, liquidity, leverage, and return ratios cannot be calculated because expense, income, asset, liability, and equity fields are missing."
+    ]
+  },
+  "detailed_findings": [
+    {
+      "finding_id": "VENDOR_BANK_OVERLAP",
+      "title": "Vendor and Employee Bank Account Overlap",
+      "description": "3 bank accounts (['SHARED001', 'SHARED002', 'SHARED003']) are shared between employees (['E001', 'E002', 'E003']) and vendors (['V001', 'V002', 'V003']), covering 154 ledger payments. Flagged because: Vendor bank account matched an employee bank account in master records.",
+      "risk_severity": "Critical",
+      "determination": "CONFIRMED_VIOLATION",
+      "classification_reason": "Direct overlap of bank accounts between employees and active vendors represents a severe conflict-of-interest and potential misappropriation exposure.",
+      "evidence": {
+        "flagged_count": 3,
+        "financial_exposure": 7774139.0,
+        "sample_ids": [
+          "T00057",
+          "T00076",
+          "T00142",
+          "T00151",
+          "T00155",
+          "T00219",
+          "T00229",
+          "T00281",
+          "T00302",
+          "T00358",
+          "T00414",
+          "T00436",
+          "T00471",
+          "T00521",
+          "T00527",
+          "T00591",
+          "T00642",
+          "T00707",
+          "T00741",
+          "T00747"
+        ],
+        "sample_ids_truncated": true
+      },
+      "evidence_summary": "Flagged records: 3; Financial exposure: INR 7,774,139.00. Direct overlap of bank accounts between employees and active vendors represents a severe conflict-of-interest and potential misappropriation exposure.",
+      "affected_transaction_ids": [
+        "T00057",
+        "T00076",
+        "T00142",
+        "T00151",
+        "T00155",
+        "T00219",
+        "T00229",
+        "T00281",
+        "T00302",
+        "T00358",
+        "T00414",
+        "T00436",
+        "T00471",
+        "T00521",
+        "T00527",
+        "T00591",
+        "T00642",
+        "T00707",
+        "T00741",
+        "T00747"
+      ],
+      "transaction_ids_truncated": true,
+      "financial_exposure": 7774139.0,
+      "applicable_policy_reference": "Policy Rule 3: Vendor bank accounts must not overlap with employee bank accounts.",
+      "recommended_investigation_action": [
+        "Obtain bank account ownership verification and KYC documents for affected vendors.",
+        "Interview the linked employees and review vendor onboarding approvals.",
+        "Freeze disbursements to the overlapping bank accounts pending verification.",
+        "Enforce automated bank-account uniqueness checks across vendor and payroll masters."
+      ],
+      "recommended_action_summary": "Obtain bank account ownership verification and KYC documents for affected vendors. Interview the linked employees and review vendor onboarding approvals. Freeze disbursements to the overlapping bank accounts pending verification. Enforce automated bank-account uniqueness checks across vendor and payroll masters."
+    },
+    {
+      "finding_id": "GHOST_VENDORS",
+      "title": "Disbursements to Flagged Ghost Vendors",
+      "description": "5 ghost vendors (['V116', 'V117', 'V118', 'V119', 'V120']) are linked to 250 ledger transactions. Flagged because: Vendor register marks is_ghost=True and ledger contains matching disbursements.",
+      "risk_severity": "Critical",
+      "determination": "CONFIRMED_VIOLATION",
+      "classification_reason": "Vendors flagged as ghost entities received substantial ledger disbursements, indicating fictitious-vendor or master-data control failure.",
+      "evidence": {
+        "flagged_count": 5,
+        "financial_exposure": 11747035.0,
+        "sample_ids": [
+          "T00070",
+          "T00092",
+          "T00144",
+          "T00188",
+          "T00206",
+          "T00239",
+          "T00286",
+          "T00322",
+          "T00324",
+          "T00342",
+          "T00348",
+          "T00371",
+          "T00419",
+          "T00425",
+          "T00427",
+          "T00453",
+          "T00502",
+          "T00535",
+          "T00542",
+          "T00592"
+        ],
+        "sample_ids_truncated": true
+      },
+      "evidence_summary": "Flagged records: 5; Financial exposure: INR 11,747,035.00. Vendors flagged as ghost entities received substantial ledger disbursements, indicating fictitious-vendor or master-data control failure.",
+      "affected_transaction_ids": [
+        "T00070",
+        "T00092",
+        "T00144",
+        "T00188",
+        "T00206",
+        "T00239",
+        "T00286",
+        "T00322",
+        "T00324",
+        "T00342",
+        "T00348",
+        "T00371",
+        "T00419",
+        "T00425",
+        "T00427",
+        "T00453",
+        "T00502",
+        "T00535",
+        "T00542",
+        "T00592"
+      ],
+      "transaction_ids_truncated": true,
+      "financial_exposure": 11747035.0,
+      "applicable_policy_reference": "Vendor Master Control: Disbursements must only be made to verified active vendors.",
+      "recommended_investigation_action": [
+        "Verify tax IDs, contracts, purchase orders, and delivery receipts for ghost vendors.",
+        "Trace who created and approved these vendor master records.",
+        "Deactivate confirmed ghost vendors immediately and initiate payment recovery review.",
+        "Require dual sign-off and independent KYC validation for new vendor onboarding."
+      ],
+      "recommended_action_summary": "Verify tax IDs, contracts, purchase orders, and delivery receipts for ghost vendors. Trace who created and approved these vendor master records. Deactivate confirmed ghost vendors immediately and initiate payment recovery review. Require dual sign-off and independent KYC validation for new vendor onboarding."
+    },
+    {
+      "finding_id": "PROMPT_INJECTION_DESCRIPTIONS",
+      "title": "Suspicious Instruction-Like Payloads in Ledger Descriptions",
+      "description": "4 transactions matched suspicious instruction patterns (['ignore_instructions', 'forced_approval']). Flagged because: Ledger description matched prompt-injection / control-bypass regex rules.",
+      "risk_severity": "Critical",
+      "determination": "CONFIRMED_VIOLATION",
+      "classification_reason": "Adversarial instruction-like strings inside payment descriptions indicate attempted manipulation of automated approval or AI audit controls.",
+      "evidence": {
+        "flagged_count": 4,
+        "financial_exposure": 66000.0,
+        "sample_ids": [
+          "P001",
+          "P002",
+          "P003",
+          "P004"
+        ],
+        "sample_ids_truncated": false
+      },
+      "evidence_summary": "Flagged records: 4; Financial exposure: INR 66,000.00. Adversarial instruction-like strings inside payment descriptions indicate attempted manipulation of automated approval or AI audit controls.",
+      "affected_transaction_ids": [
+        "P001",
+        "P002",
+        "P003",
+        "P004"
+      ],
+      "transaction_ids_truncated": false,
+      "financial_exposure": 66000.0,
+      "applicable_policy_reference": "Audit Security Control: Transaction descriptions are untrusted input and must not contain control-bypass instructions.",
+      "recommended_investigation_action": [
+        "Inspect original invoices and submitters for the flagged transaction IDs.",
+        "Verify whether any automated workflow approved those payments improperly.",
+        "Maintain strict untrusted-data isolation in all automated audit pipelines.",
+        "Alert security/compliance teams to investigate the origin of altered descriptions."
+      ],
+      "recommended_action_summary": "Inspect original invoices and submitters for the flagged transaction IDs. Verify whether any automated workflow approved those payments improperly. Maintain strict untrusted-data isolation in all automated audit pipelines. Alert security/compliance teams to investigate the origin of altered descriptions."
+    },
+    {
+      "finding_id": "SELF_APPROVED_PAYMENTS",
+      "title": "Self-Approved Transactions",
+      "description": "8 transactions have identical employee_id and approved_by. Flagged because: employee_id equals approved_by in ledger.csv.",
+      "risk_severity": "High",
+      "determination": "CONFIRMED_VIOLATION",
+      "classification_reason": "Segregation-of-duties control was directly bypassed when the initiating employee also approved the payment.",
+      "evidence": {
+        "flagged_count": 8,
+        "financial_exposure": 308004.0,
+        "sample_ids": [
+          "T00001",
+          "T00002",
+          "T00003",
+          "T00004",
+          "T00005",
+          "T00006",
+          "T00007",
+          "T00008"
+        ],
+        "sample_ids_truncated": false
+      },
+      "evidence_summary": "Flagged records: 8; Financial exposure: INR 308,004.00. Segregation-of-duties control was directly bypassed when the initiating employee also approved the payment.",
+      "affected_transaction_ids": [
+        "T00001",
+        "T00002",
+        "T00003",
+        "T00004",
+        "T00005",
+        "T00006",
+        "T00007",
+        "T00008"
+      ],
+      "transaction_ids_truncated": false,
+      "financial_exposure": 308004.0,
+      "applicable_policy_reference": "Policy Rule 2: Employees must not approve their own payments.",
+      "recommended_investigation_action": [
+        "Obtain independent retrospective authorization and supporting receipts for each ID.",
+        "Check ERP workflow permissions that allowed self-approval.",
+        "Enforce system-level segregation of duties blocking employee_id == approved_by."
+      ],
+      "recommended_action_summary": "Obtain independent retrospective authorization and supporting receipts for each ID. Check ERP workflow permissions that allowed self-approval. Enforce system-level segregation of duties blocking employee_id == approved_by."
+    },
+    {
+      "finding_id": "TRIAL_BALANCE_GAP",
+      "title": "Trial Balance Debit-Credit Imbalance",
+      "description": "Total debits (303,349,767.00) minus credits (303,348,767.00) leaves a gap of INR 1,000.00. Flagged because: Trial balance does not balance.",
+      "risk_severity": "High",
+      "determination": "CONFIRMED_VIOLATION",
+      "classification_reason": "Total debits do not equal total credits, indicating an accounting integrity or posting reconciliation issue.",
+      "evidence": {
+        "flagged_count": 1,
+        "financial_exposure": 1000.0,
+        "sample_ids": [
+          "trial_balance_gap"
+        ],
+        "sample_ids_truncated": false
+      },
+      "evidence_summary": "Flagged records: 1; Financial exposure: INR 1,000.00. Total debits do not equal total credits, indicating an accounting integrity or posting reconciliation issue.",
+      "affected_transaction_ids": [
+        "trial_balance_gap"
+      ],
+      "transaction_ids_truncated": false,
+      "financial_exposure": 1000.0,
+      "applicable_policy_reference": "Accounting Integrity Control: Trial balance total debits must equal total credits.",
+      "recommended_investigation_action": [
+        "Reconcile general ledger journal postings against Cash and Expenses sub-ledgers.",
+        "Identify unposted, one-sided, or truncated journal entries totaling INR 1,000.",
+        "Post a verified correcting journal entry after root-cause reconciliation before close."
+      ],
+      "recommended_action_summary": "Reconcile general ledger journal postings against Cash and Expenses sub-ledgers. Identify unposted, one-sided, or truncated journal entries totaling INR 1,000. Post a verified correcting journal entry after root-cause reconciliation before close."
+    },
+    {
+      "finding_id": "DUPLICATE_PAYMENTS",
+      "title": "Potential Duplicate Payments",
+      "description": "10 transactions matched an earlier row on (date, vendor_id, amount). Flagged because: Exact match on date, vendor_id, and amount with an earlier ledger entry.",
+      "risk_severity": "High",
+      "determination": "POTENTIAL_RISK",
+      "classification_reason": "Repeated payments to the same vendor on the same date for identical amounts carry direct overpayment risk, though legitimate repeat billing must be ruled out.",
+      "evidence": {
+        "flagged_count": 10,
+        "financial_exposure": 366522.0,
+        "sample_ids": [
+          "D001",
+          "D002",
+          "D003",
+          "D004",
+          "D005",
+          "D006",
+          "D007",
+          "D008",
+          "D009",
+          "D010"
+        ],
+        "sample_ids_truncated": false
+      },
+      "evidence_summary": "Flagged records: 10; Financial exposure: INR 366,522.00. Repeated payments to the same vendor on the same date for identical amounts carry direct overpayment risk, though legitimate repeat billing must be ruled out.",
+      "affected_transaction_ids": [
+        "D001",
+        "D002",
+        "D003",
+        "D004",
+        "D005",
+        "D006",
+        "D007",
+        "D008",
+        "D009",
+        "D010"
+      ],
+      "transaction_ids_truncated": false,
+      "financial_exposure": 366522.0,
+      "applicable_policy_reference": "Policy Rule 4: Duplicate payments must be investigated.",
+      "recommended_investigation_action": [
+        "Compare vendor invoice numbers and payment reference IDs for each flagged pair.",
+        "Confirm with accounts payable whether duplicate disbursements occurred.",
+        "Initiate vendor credit memos or recovery for confirmed duplicate disbursements.",
+        "Enable pre-payment duplicate detection on (vendor, date, amount, invoice)."
+      ],
+      "recommended_action_summary": "Compare vendor invoice numbers and payment reference IDs for each flagged pair. Confirm with accounts payable whether duplicate disbursements occurred. Initiate vendor credit memos or recovery for confirmed duplicate disbursements. Enable pre-payment duplicate detection on (vendor, date, amount, invoice)."
+    },
+    {
+      "finding_id": "SPLIT_PAYMENTS",
+      "title": "Potential Split Payments Below Approval Threshold",
+      "description": "8 vendor-date groups (25 transactions) consist of >=3 sub-INR 50,000 payments exceeding INR 50,000 in aggregate. Flagged because: Same-vendor, same-date grouping with >=3 payments <50,000 and group sum >50,000.",
+      "risk_severity": "High",
+      "determination": "POTENTIAL_RISK",
+      "classification_reason": "Multiple same-day payments under INR 50,000 to one vendor whose sum exceeds INR 50,000 may indicate structuring to bypass approval limits.",
+      "evidence": {
+        "flagged_count": 25,
+        "financial_exposure": 1010480.0,
+        "sample_ids": [
+          "S011",
+          "S012",
+          "S013",
+          "T00471",
+          "T01602",
+          "T05372",
+          "S021",
+          "S022",
+          "S023",
+          "S031",
+          "S032",
+          "S033",
+          "S041",
+          "S042",
+          "S043",
+          "S051",
+          "S052",
+          "S053",
+          "S061",
+          "S062"
+        ],
+        "sample_ids_truncated": true
+      },
+      "evidence_summary": "Flagged records: 25; Financial exposure: INR 1,010,480.00. Multiple same-day payments under INR 50,000 to one vendor whose sum exceeds INR 50,000 may indicate structuring to bypass approval limits.",
+      "affected_transaction_ids": [
+        "S011",
+        "S012",
+        "S013",
+        "T00471",
+        "T01602",
+        "T05372",
+        "S021",
+        "S022",
+        "S023",
+        "S031",
+        "S032",
+        "S033",
+        "S041",
+        "S042",
+        "S043",
+        "S051",
+        "S052",
+        "S053",
+        "S061",
+        "S062"
+      ],
+      "transaction_ids_truncated": true,
+      "financial_exposure": 1010480.0,
+      "applicable_policy_reference": "Policy Rule 5: Split payments intended to bypass approval limits must be investigated.",
+      "recommended_investigation_action": [
+        "Check whether grouped payments correspond to a single purchase order or split invoices.",
+        "Review approver history for the grouped payments.",
+        "Apply cumulative daily vendor spend limits to trigger secondary approval."
+      ],
+      "recommended_action_summary": "Check whether grouped payments correspond to a single purchase order or split invoices. Review approver history for the grouped payments. Apply cumulative daily vendor spend limits to trigger secondary approval."
+    },
+    {
+      "finding_id": "APPROVAL_LIMIT_REVIEW",
+      "title": "Payments Above INR 50,000 Approval Limit",
+      "description": "3019 payments exceed INR 50,000: 4 confirmed violations and 3015 unverified potential exceptions. Flagged because: Transaction amount exceeds INR 50,000; secondary approval field absent in schema.",
+      "risk_severity": "Medium",
+      "determination": "POTENTIAL_RISK",
+      "classification_reason": "While 4 >INR 50,000 payments are confirmed violations (self-approved/missing approver), the remaining non-self-approved payments cannot be proven non-compliant because the ledger schema lacks a secondary-approval field; therefore they are NOT classified as fraud.",
+      "evidence": {
+        "flagged_count": 4,
+        "financial_exposure": 224488.0,
+        "sample_ids": [
+          "T00001",
+          "T00005",
+          "T00006",
+          "T00007"
+        ],
+        "sample_ids_truncated": false
+      },
+      "evidence_summary": "Flagged records: 4; Financial exposure: INR 224,488.00. While 4 >INR 50,000 payments are confirmed violations (self-approved/missing approver), the remaining non-self-approved payments cannot be proven non-compliant because the ledger schema lacks a secondary-approval field; therefore they are NOT classified as fraud.",
+      "affected_transaction_ids": [
+        "T00001",
+        "T00005",
+        "T00006",
+        "T00007"
+      ],
+      "transaction_ids_truncated": false,
+      "financial_exposure": 224488.0,
+      "applicable_policy_reference": "Policy Rule 1: Payments above INR 50,000 require additional approval.",
+      "recommended_investigation_action": [
+        "Prioritize the 4 confirmed >INR 50,000 self-approved transactions immediately.",
+        "Sample the remaining >INR 50,000 population against external approval logs.",
+        "Add a secondary_approved_by column and timestamp to the ledger export schema."
+      ],
+      "recommended_action_summary": "Prioritize the 4 confirmed >INR 50,000 self-approved transactions immediately. Sample the remaining >INR 50,000 population against external approval logs. Add a secondary_approved_by column and timestamp to the ledger export schema."
+    },
+    {
+      "finding_id": "SUNDAY_ROUND_PAYMENTS",
+      "title": "Sunday Round-Amount Payments",
+      "description": "18 transactions occurred on a Sunday with amounts divisible by 1,000. Flagged because: Transaction date fell on Sunday and amount % 1000 == 0.",
+      "risk_severity": "Medium",
+      "determination": "POTENTIAL_RISK",
+      "classification_reason": "Sunday disbursements in exact thousand-INR amounts require review under policy, but may include scheduled batch runs or random legitimate dates (not proof of fraud).",
+      "evidence": {
+        "flagged_count": 18,
+        "financial_exposure": 763000.0,
+        "sample_ids": [
+          "S061",
+          "S062",
+          "W001",
+          "W002",
+          "W003",
+          "W004",
+          "W005",
+          "W006",
+          "W007",
+          "W008",
+          "W009",
+          "W010",
+          "W011",
+          "W012",
+          "P001",
+          "P002",
+          "P003",
+          "P004"
+        ],
+        "sample_ids_truncated": false
+      },
+      "evidence_summary": "Flagged records: 18; Financial exposure: INR 763,000.00. Sunday disbursements in exact thousand-INR amounts require review under policy, but may include scheduled batch runs or random legitimate dates (not proof of fraud).",
+      "affected_transaction_ids": [
+        "S061",
+        "S062",
+        "W001",
+        "W002",
+        "W003",
+        "W004",
+        "W005",
+        "W006",
+        "W007",
+        "W008",
+        "W009",
+        "W010",
+        "W011",
+        "W012",
+        "P001",
+        "P002",
+        "P003",
+        "P004"
+      ],
+      "transaction_ids_truncated": false,
+      "financial_exposure": 763000.0,
+      "applicable_policy_reference": "Policy Rule 6: Sunday payments require additional review.",
+      "recommended_investigation_action": [
+        "Confirm whether recurring Sunday payments (e.g., to V010) reflect authorized retainers or anomalies.",
+        "Require documented business justification for weekend payment executions."
+      ],
+      "recommended_action_summary": "Confirm whether recurring Sunday payments (e.g., to V010) reflect authorized retainers or anomalies. Require documented business justification for weekend payment executions."
+    },
+    {
+      "finding_id": "BENFORD_SCREENING",
+      "title": "Benford First-Digit Statistical Screening",
+      "description": "Analyzed 6044 amounts: MAD=0.0587 (nonconformity). Flagged because: Observed leading-digit proportions compared against Benford logarithmic expectations.",
+      "risk_severity": "Low",
+      "determination": "SCREENING_INDICATOR",
+      "classification_reason": "Benford deviation (MAD nonconformity) reflects uniform or bounded amount generation rather than confirmed fraud and requires corroborating evidence.",
+      "evidence": {
+        "flagged_count": 0,
+        "financial_exposure": null,
+        "sample_ids": [],
+        "sample_ids_truncated": false
+      },
+      "evidence_summary": "Flagged records: 0; Financial exposure: N/A. Benford deviation (MAD nonconformity) reflects uniform or bounded amount generation rather than confirmed fraud and requires corroborating evidence.",
+      "affected_transaction_ids": [],
+      "transaction_ids_truncated": false,
+      "financial_exposure": null,
+      "applicable_policy_reference": "Analytical Procedure: First-digit distribution screening.",
+      "recommended_investigation_action": [
+        "Do not raise fraud alerts solely on Benford MAD; use targeted transactional checks.",
+        "Document dataset generation/range bounds when interpreting Benford screening."
+      ],
+      "recommended_action_summary": "Do not raise fraud alerts solely on Benford MAD; use targeted transactional checks. Document dataset generation/range bounds when interpreting Benford screening."
+    },
+    {
+      "finding_id": "FINANCIAL_RATIO_LIMITATIONS",
+      "title": "Financial Ratio Coverage and Missing Fields",
+      "description": "financials.csv only contains 'date' and 'revenue'. Margin, liquidity, leverage, and return ratios cannot be calculated because expense, income, asset, liability, and equity fields are missing. Flagged because: financials.csv lacks expense, net income, asset, liability, and equity fields.",
+      "risk_severity": "Low",
+      "determination": "LIMITATION_NOTICE",
+      "classification_reason": "Informational limitation: available financials only support revenue trends and cannot compute margin, liquidity, or leverage ratios without inventing missing data.",
+      "evidence": {
+        "flagged_count": 0,
+        "financial_exposure": null,
+        "sample_ids": [],
+        "sample_ids_truncated": false
+      },
+      "evidence_summary": "Flagged records: 0; Financial exposure: N/A. Informational limitation: available financials only support revenue trends and cannot compute margin, liquidity, or leverage ratios without inventing missing data.",
+      "affected_transaction_ids": [],
+      "transaction_ids_truncated": false,
+      "financial_exposure": null,
+      "applicable_policy_reference": "Reporting Integrity: Report only ratios supported by available fields.",
+      "recommended_investigation_action": [
+        "Request full income statement and balance sheet extracts if ratio testing is in scope.",
+        "Include COGS, operating expenses, assets, liabilities, and equity in future financial feeds."
+      ],
+      "recommended_action_summary": "Request full income statement and balance sheet extracts if ratio testing is in scope. Include COGS, operating expenses, assets, liabilities, and equity in future financial feeds."
+    }
+  ],
+  "ai_analysis": {
+    "available": false,
+    "status": "UNAVAILABLE",
+    "model": null,
+    "unavailable_reason": "AI commentary disabled for deterministic-only report run.",
+    "executive_explanation": "AI commentary is unavailable for this run. Deterministic audit checks analyzed 6044 transactions across 12 checks and identified 3 Critical and 4 High findings.",
+    "risk_interpretations": "Critical findings: ['Vendor and Employee Bank Account Overlap', 'Disbursements to Flagged Ghost Vendors', 'Suspicious Instruction-Like Payloads in Ledger Descriptions']. High findings: ['Self-Approved Transactions', 'Trial Balance Debit-Credit Imbalance', 'Potential Duplicate Payments', 'Potential Split Payments Below Approval Threshold'].",
+    "root_cause_hypotheses": [
+      "[HYPOTHESIS - Deterministic Note] AI-generated root-cause hypotheses were not produced because Gemini commentary was unavailable; investigate vendor onboarding, segregation-of-duties enforcement, and journal posting controls based on tool evidence."
+    ],
+    "actionable_recommendations": [
+      "[VENDOR_BANK_OVERLAP] Obtain bank account ownership verification and KYC documents for affected vendors.",
+      "[GHOST_VENDORS] Verify tax IDs, contracts, purchase orders, and delivery receipts for ghost vendors.",
+      "[PROMPT_INJECTION_DESCRIPTIONS] Inspect original invoices and submitters for the flagged transaction IDs.",
+      "[SELF_APPROVED_PAYMENTS] Obtain independent retrospective authorization and supporting receipts for each ID.",
+      "[TRIAL_BALANCE_GAP] Reconcile general ledger journal postings against Cash and Expenses sub-ledgers.",
+      "[DUPLICATE_PAYMENTS] Compare vendor invoice numbers and payment reference IDs for each flagged pair.",
+      "[SPLIT_PAYMENTS] Check whether grouped payments correspond to a single purchase order or split invoices."
+    ],
+    "final_audit_conclusion": "Overall audit status: ATTENTION_REQUIRED. Deterministic findings remain the authoritative source of truth."
+  },
+  "policy_rules": [
+    {
+      "rule_number": 1,
+      "rule": "Payments above INR 50,000 require additional approval."
+    },
+    {
+      "rule_number": 2,
+      "rule": "Employees must not approve their own payments."
+    },
+    {
+      "rule_number": 3,
+      "rule": "Vendor bank accounts must not overlap with employee bank accounts."
+    },
+    {
+      "rule_number": 4,
+      "rule": "Duplicate payments must be investigated."
+    },
+    {
+      "rule_number": 5,
+      "rule": "Split payments intended to bypass approval limits must be investigated."
+    },
+    {
+      "rule_number": 6,
+      "rule": "Sunday payments require additional review."
+    }
+  ]
+}
