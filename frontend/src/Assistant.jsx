@@ -11,6 +11,55 @@ const suggestions = [
   'What should the auditor investigate next?',
 ]
 
+
+function FormattedAnswer({ text }) {
+  const lines = String(text || "").split("\n");
+  const elements = [];
+  let listItems = [];
+  let listType = null;
+
+  function flushList() {
+    if (!listItems.length) return;
+    const Tag = listType === "number" ? "ol" : "ul";
+    elements.push(
+      <Tag key={`list-${elements.length}`}>
+        {listItems.map((item, index) => <li key={index}>{item}</li>)}
+      </Tag>
+    );
+    listItems = [];
+    listType = null;
+  }
+
+  lines.forEach((raw, index) => {
+    const line = raw.trim();
+
+    if (!line) {
+      flushList();
+      return;
+    }
+
+    const heading = line.match(/^#{1,3}\s+(.+)$/);
+    const bullet = line.match(/^[-*•]\s+(.+)$/);
+    const numbered = line.match(/^\d+[.)]\s+(.+)$/);
+
+    if (heading) {
+      flushList();
+      elements.push(<h4 key={`heading-${index}`}>{heading[1]}</h4>);
+    } else if (bullet || numbered) {
+      const type = numbered ? "number" : "bullet";
+      if (listType && listType !== type) flushList();
+      listType = type;
+      listItems.push((bullet || numbered)[1]);
+    } else {
+      flushList();
+      elements.push(<p key={`paragraph-${index}`}>{line}</p>);
+    }
+  });
+
+  flushList();
+  return <div className="assistant-formatted-answer">{elements}</div>;
+}
+
 export default function Assistant() {
   const [messages, setMessages] = useState([
     {
@@ -164,7 +213,7 @@ export default function Assistant() {
                 </span>
 
                 <div className="assistant-message-bubble">
-                  {message.content}
+                  {message.role === 'assistant' ? <FormattedAnswer text={message.content} /> : message.content}
                 </div>
 
                 {message.status && (

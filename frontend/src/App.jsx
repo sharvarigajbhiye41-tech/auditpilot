@@ -86,11 +86,15 @@ function App() {
   }, [])
 
   useEffect(() => {
+    // This effect intentionally starts the initial asynchronous dashboard request.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchDashboard()
   }, [fetchDashboard])
 
   useEffect(() => {
     if (active === 'Fraud Detection' && !fraudData) {
+      // This effect intentionally starts the fraud findings request on first visit.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchFraud()
     }
   }, [active, fraudData, fetchFraud])

@@ -3329,3 +3329,71 @@ h1 { font: 800 27px 'Manrope', sans-serif; letter-spacing: -.8px; color: #f2f6fc
     width: 100%;
   }
 }
+
+/* AuditPilot assistant response readability */
+.assistant-message.assistant {
+  max-width: 96%;
+}
+
+.assistant-message.assistant .assistant-message-content {
+  width: 100%;
+  min-width: 0;
+}
+
+.assistant-message.assistant .assistant-message-bubble {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #1e293b;
+  padding: 18px 20px;
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: normal;
+}
+
+.assistant-formatted-answer {
+  overflow-wrap: anywhere;
+}
+
+.assistant-formatted-answer p {
+  margin: 0 0 12px;
+}
+
+.assistant-formatted-answer p:last-child {
+  margin-bottom: 0;
+}
+
+.assistant-formatted-answer h4 {
+  margin: 18px 0 8px;
+  color: #17365d;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.assistant-formatted-answer h4:first-child {
+  margin-top: 0;
+}
+
+.assistant-formatted-answer ul,
+.assistant-formatted-answer ol {
+  margin: 6px 0 14px;
+  padding-left: 24px;
+}
+
+.assistant-formatted-answer li {
+  margin: 5px 0;
+  padding-left: 3px;
+}
+
+.assistant-message.user .assistant-message-bubble {
+  white-space: pre-wrap;
+}
+
+@media (max-width: 700px) {
+  .assistant-message.assistant {
+    max-width: 100%;
+  }
+
+  .assistant-message.assistant .assistant-message-bubble {
+    padding: 14px;
+  }
+}

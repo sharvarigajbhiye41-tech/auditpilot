@@ -59,10 +59,12 @@ def _badge_class(severity: str) -> str:
     }.get(severity, "badge-low")
 
 
+
 def export_report_html(report: dict[str, Any], output_path: Path) -> Path:
-    """Export a clean, browser-ready HTML audit report."""
+    """Export a concise, readable HTML audit report."""
     if not isinstance(report, dict):
         raise ValueError("Report payload must be a dictionary.")
+
     safe = sanitize_report_data(report)
     meta = safe.get("metadata") or {}
     summary = safe.get("executive_summary") or {}
@@ -70,180 +72,281 @@ def export_report_html(report: dict[str, Any], output_path: Path) -> Path:
     ai = safe.get("ai_analysis") or {}
     risk_dist = summary.get("risk_distribution") or {}
 
-    def esc(val: Any) -> str:
-        return html.escape(str(val if val is not None else ""))
+    def esc(value: Any) -> str:
+        return html.escape(str(value if value is not None else ""))
 
-    observations_html = "".join(
-        f"<li>{esc(obs)}</li>" for obs in (summary.get("important_observations") or [])
+    def money(value: Any) -> str:
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return f"INR {value:,.2f}"
+        return "Not available"
+
+    priority = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
+    ordered = sorted(
+        findings,
+        key=lambda item: priority.get(item.get("risk_severity", "Low"), 4),
     )
 
-    risk_rows_html = "".join(
-        f"<tr><td><span class='badge {_badge_class(level)}'>{esc(level)}</span></td>"
-        f"<td>{esc(risk_dist.get(level, 0))}</td></tr>"
+    risk_cards = "".join(
+        f"<div class='risk-card risk-{level.lower()}'>"
+        f"<span>{level}</span><strong>{esc(risk_dist.get(level, 0))}</strong>"
+        f"<small>findings</small></div>"
         for level in ("Critical", "High", "Medium", "Low")
     )
 
-    overview_rows_html = ""
-    findings_cards_html = ""
-    for f in findings:
-        sev = f.get("risk_severity", "Low")
-        exposure = f.get("financial_exposure")
-        exp_str = f"INR {exposure:,.2f}" if isinstance(exposure, (int, float)) else "N/A"
-        sample_ids = f.get("affected_transaction_ids") or []
-        ids_str = ", ".join(sample_ids) if sample_ids else "None"
-        if f.get("transaction_ids_truncated"):
-            ids_str += " (truncated)"
+    observations = "".join(
+        f"<li>{esc(item)}</li>"
+        for item in (summary.get("important_observations") or [])
+    ) or "<li>No additional observations recorded.</li>"
 
-        overview_rows_html += (
-            f"<tr>"
-            f"<td><code>{esc(f.get('finding_id'))}</code></td>"
-            f"<td>{esc(f.get('title'))}</td>"
-            f"<td><span class='badge {_badge_class(sev)}'>{esc(sev)}</span></td>"
-            f"<td>{esc(f.get('determination'))}</td>"
-            f"<td>{esc((f.get('evidence') or {}).get('flagged_count', 0))}</td>"
-            f"<td>{esc(exp_str)}</td>"
-            f"</tr>"
+    overview_rows = ""
+    evidence_cards = ""
+    action_items = []
+
+    for finding in ordered:
+        severity = finding.get("risk_severity", "Low")
+        finding_id = finding.get("finding_id", "N/A")
+        title = finding.get("title", "Untitled finding")
+        exposure = money(finding.get("financial_exposure"))
+        evidence = finding.get("evidence") or {}
+        count = evidence.get("flagged_count", 0)
+        determination = finding.get("determination", "Review required")
+        actions = finding.get("recommended_investigation_action") or []
+        ids = finding.get("affected_transaction_ids") or []
+        ids_text = ", ".join(str(item) for item in ids) or "No sample IDs supplied"
+
+        if finding.get("transaction_ids_truncated"):
+            ids_text += " (list truncated)"
+
+        overview_rows += (
+            f"<tr><td><code>{esc(finding_id)}</code></td>"
+            f"<td>{esc(title)}</td>"
+            f"<td><span class='badge {_badge_class(severity)}'>{esc(severity)}</span></td>"
+            f"<td>{esc(count)}</td><td>{esc(exposure)}</td></tr>"
         )
 
-        actions_html = "".join(
-            f"<li>{esc(act)}</li>" for act in (f.get("recommended_investigation_action") or [])
-        )
-        findings_cards_html += (
-            f"<div class='finding-card'>"
-            f"<div class='finding-head'>"
-            f"<span class='badge {_badge_class(sev)}'>{esc(sev)}</span> "
-            f"<strong>{esc(f.get('finding_id'))}</strong>: {esc(f.get('title'))}"
-            f"</div>"
-            f"<p><strong>Determination:</strong> {esc(f.get('determination'))} | "
-            f"<strong>Financial Exposure:</strong> {esc(exp_str)}</p>"
-            f"<p><strong>Policy Reference:</strong> {esc(f.get('applicable_policy_reference'))}</p>"
-            f"<p><strong>Description:</strong> {esc(f.get('description'))}</p>"
-            f"<p><strong>Evidence:</strong> {esc(f.get('evidence_summary'))}</p>"
-            f"<p><strong>Affected IDs:</strong> <code>{esc(ids_str)}</code></p>"
-            f"<p><strong>Recommended Investigation Actions:</strong></p><ul>{actions_html}</ul>"
-            f"</div>"
-        )
+        if severity in ("Critical", "High"):
+            for action in actions:
+                action_items.append(
+                    f"<li><strong>{esc(title)}:</strong> {esc(action)}</li>"
+                )
 
-    if not findings:
-        overview_rows_html = "<tr><td colspan='6'>No audit findings recorded.</td></tr>"
-        findings_cards_html = "<p>No detailed audit findings were available.</p>"
+        action_html = "".join(f"<li>{esc(a)}</li>" for a in actions)
+        evidence_cards += f"""
+        <article class="finding-card">
+          <div class="finding-title">
+            <span class="badge {_badge_class(severity)}">{esc(severity)}</span>
+            <strong>{esc(finding_id)} — {esc(title)}</strong>
+          </div>
+          <div class="finding-meta">
+            <span><b>Exposure</b>{esc(exposure)}</span>
+            <span><b>Flagged records</b>{esc(count)}</span>
+            <span><b>Determination</b>{esc(determination)}</span>
+          </div>
+          <p>{esc(finding.get('description', ''))}</p>
+          <h4>Why this matters</h4>
+          <p>{esc(finding.get('evidence_summary', 'Evidence details not supplied.'))}</p>
+          <h4>Policy reference</h4>
+          <p>{esc(finding.get('applicable_policy_reference', 'Not specified'))}</p>
+          <h4>Sample affected transaction IDs</h4>
+          <p><code>{esc(ids_text)}</code></p>
+          <h4>Recommended investigation</h4>
+          <ul>{action_html or '<li>Review supporting records and approvals.</li>'}</ul>
+        </article>
+        """
 
-    ai_banner = ""
+    if not overview_rows:
+        overview_rows = "<tr><td colspan='5'>No findings recorded.</td></tr>"
+
+    if not evidence_cards:
+        evidence_cards = "<p>No detailed findings are available.</p>"
+
+    actions_section = "".join(action_items) or (
+        "<li>No critical or high-priority actions were recorded.</li>"
+    )
+
+    ai_notice = ""
     if not ai.get("available", False):
-        ai_banner = (
-            f"<div class='notice-warn'><strong>AI Commentary Unavailable:</strong> "
-            f"{esc(ai.get('unavailable_reason') or 'Deterministic fallback active.')}</div>"
+        ai_notice = (
+            "<div class='notice'>AI commentary is unavailable. "
+            "The deterministic audit results remain available.</div>"
         )
-    hyps_html = "".join(f"<li>{esc(h)}</li>" for h in (ai.get("root_cause_hypotheses") or []))
-    recs_html = "".join(f"<li>{esc(r)}</li>" for r in (ai.get("actionable_recommendations") or []))
+
+    hypotheses = "".join(
+        f"<li>{esc(item)}</li>"
+        for item in (ai.get("root_cause_hypotheses") or [])
+    ) or "<li>No hypotheses supplied.</li>"
+
+    recommendations = "".join(
+        f"<li>{esc(item)}</li>"
+        for item in (ai.get("actionable_recommendations") or [])
+    ) or "<li>No AI recommendations supplied.</li>"
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AuditPilot Report - {esc(meta.get('report_id'))}</title>
-  <style>
-    body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f6f9; color: #1f2937; margin: 0; padding: 24px; line-height: 1.5; }}
-    .container {{ max-width: 1080px; margin: 0 auto; background: #ffffff; border-radius: 10px; box-shadow: 0 2px 12px rgba(15,23,42,0.08); overflow: hidden; }}
-    header {{ background: #142b47; color: #ffffff; padding: 28px 32px; }}
-    header h1 {{ margin: 0 0 6px; font-size: 26px; }}
-    header .meta {{ font-size: 13px; color: #cbd5e1; }}
-    section {{ padding: 24px 32px; border-bottom: 1px solid #e5e7eb; }}
-    h2 {{ color: #142b47; margin-top: 0; font-size: 19px; border-bottom: 2px solid #2d5f9a; padding-bottom: 6px; }}
-    .kpi-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 16px 0; }}
-    .kpi {{ background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; }}
-    .kpi .label {{ font-size: 12px; color: #64748b; text-transform: uppercase; }}
-    .kpi .val {{ font-size: 20px; font-weight: 700; color: #0f172a; margin-top: 4px; }}
-    table {{ width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }}
-    th, td {{ border: 1px solid #e2e8f0; padding: 9px 10px; text-align: left; vertical-align: top; }}
-    th {{ background: #1e3a5f; color: #ffffff; }}
-    tr:nth-child(even) td {{ background: #f8fafc; }}
-    .badge {{ display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 700; color: #ffffff; }}
-    .badge-critical {{ background: #b91c1c; }}
-    .badge-high {{ background: #c2410c; }}
-    .badge-medium {{ background: #b45309; }}
-    .badge-low {{ background: #475569; }}
-    .finding-card {{ border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; margin-bottom: 14px; background: #fcfdff; }}
-    .finding-head {{ font-size: 15px; margin-bottom: 8px; }}
-    .notice-warn {{ background: #fffbeb; border: 1px solid #f59e0b; color: #92400e; padding: 12px 14px; border-radius: 6px; margin-bottom: 14px; }}
-    code {{ background: #f1f5f9; padding: 2px 5px; border-radius: 4px; font-size: 12.5px; }}
-    footer {{ padding: 16px 32px; font-size: 12px; color: #64748b; background: #f8fafc; }}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuditPilot Audit Report</title>
+<style>
+* {{ box-sizing: border-box; }}
+body {{
+  margin: 0; padding: 28px 16px; background: #f1f5f9;
+  color: #243247; font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.65;
+}}
+.container {{
+  max-width: 1080px; margin: auto; background: #fff;
+  border-radius: 12px; overflow: hidden;
+  box-shadow: 0 5px 25px rgba(15,23,42,.08);
+}}
+header {{ background: #142b47; color: white; padding: 34px; }}
+header h1 {{ margin: 0 0 8px; font-size: 27px; }}
+header p {{ margin: 4px 0; color: #dbeafe; font-size: 13px; }}
+section {{ padding: 26px 34px; border-bottom: 1px solid #e2e8f0; }}
+h2 {{ color: #17365d; font-size: 20px; margin: 0 0 17px; }}
+h3 {{ color: #334e68; font-size: 15px; margin: 23px 0 10px; }}
+h4 {{ color: #334e68; font-size: 13px; margin: 14px 0 3px; }}
+p {{ margin: 7px 0 12px; }}
+.kpis, .risk-grid {{
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr));
+  gap: 12px; margin: 16px 0;
+}}
+.kpi, .risk-card {{
+  padding: 16px; border: 1px solid #e2e8f0;
+  border-radius: 9px; background: #f8fafc;
+}}
+.kpi span, .risk-card span, .risk-card small {{
+  display: block; color: #64748b; font-size: 12px;
+}}
+.kpi strong, .risk-card strong {{
+  display: block; font-size: 22px; margin-top: 5px; color: #142b47;
+}}
+.risk-card {{ border-left: 5px solid #94a3b8; }}
+.risk-critical {{ border-left-color: #dc2626; }}
+.risk-high {{ border-left-color: #ea580c; }}
+.risk-medium {{ border-left-color: #d97706; }}
+.risk-low {{ border-left-color: #16a34a; }}
+table {{ width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; }}
+th, td {{ padding: 11px; text-align: left; border: 1px solid #e2e8f0; vertical-align: top; }}
+th {{ background: #17365d; color: white; }}
+tr:nth-child(even) td {{ background: #f8fafc; }}
+.badge {{ display: inline-block; padding: 3px 9px; border-radius: 20px; color: white; font-size: 11px; font-weight: bold; }}
+.badge-critical {{ background: #b91c1c; }}
+.badge-high {{ background: #c2410c; }}
+.badge-medium {{ background: #a16207; }}
+.badge-low {{ background: #475569; }}
+.finding-card {{
+  border: 1px solid #dbe3ec; border-radius: 10px;
+  padding: 19px; margin: 16px 0; background: #fff;
+  page-break-inside: avoid;
+}}
+.finding-title {{ display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }}
+.finding-meta {{
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr));
+  gap: 10px; background: #f8fafc; padding: 12px;
+  border-radius: 7px; margin: 14px 0;
+}}
+.finding-meta span {{ font-size: 13px; }}
+.finding-meta b {{ display: block; color: #64748b; font-size: 11px; }}
+.notice {{ background: #fff7ed; border: 1px solid #fdba74; padding: 13px; border-radius: 8px; }}
+code {{ overflow-wrap: anywhere; background: #f1f5f9; padding: 3px 5px; border-radius: 4px; }}
+footer {{ padding: 20px 34px; background: #f8fafc; color: #64748b; font-size: 12px; }}
+@media(max-width:650px) {{
+  section {{ padding: 20px 16px; }}
+  header {{ padding: 25px 18px; }}
+  table {{ font-size: 11px; }}
+  th, td {{ padding: 7px; }}
+}}
+@media print {{
+  body {{ background: white; padding: 0; }}
+  .container {{ box-shadow: none; }}
+  section {{ break-inside: auto; }}
+  .finding-card {{ break-inside: avoid; }}
+}}
+</style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>AuditPilot &mdash; Automated Financial Audit &amp; Risk Report</h1>
-      <div class="meta">
-        Report ID: {esc(meta.get('report_id'))} |
-        Generated (UTC): {esc(meta.get('generated_at'))} |
-        Status: <strong>{esc(summary.get('overall_audit_status'))}</strong> |
-        AI Analysis: {esc(ai.get('status', 'UNAVAILABLE'))}
-      </div>
-    </header>
+<div class="container">
+<header>
+  <h1>AuditPilot</h1>
+  <p>Financial Audit &amp; Risk Report</p>
+  <p>Report ID: {esc(meta.get('report_id'))}</p>
+  <p>Generated (UTC): {esc(meta.get('generated_at'))}</p>
+  <p>Overall status: <strong>{esc(summary.get('overall_audit_status'))}</strong></p>
+</header>
 
-    <section>
-      <h2>Executive Summary</h2>
-      <div class="kpi-grid">
-        <div class="kpi"><div class="label">Transactions Analyzed</div><div class="val">{esc(summary.get('total_transactions_analyzed', 0))}</div></div>
-        <div class="kpi"><div class="label">Audit Checks Run</div><div class="val">{esc(summary.get('audit_checks_performed', 0))}</div></div>
-        <div class="kpi"><div class="label">Flagged Findings</div><div class="val">{esc(summary.get('flagged_findings_count', 0))}</div></div>
-        <div class="kpi"><div class="label">Confirmed Violations</div><div class="val">{esc(summary.get('confirmed_violation_count', 0))}</div></div>
-        <div class="kpi"><div class="label">Overall Status</div><div class="val">{esc(summary.get('overall_audit_status'))}</div></div>
-      </div>
-      <h3>Risk Distribution</h3>
-      <table>
-        <thead><tr><th>Risk Severity</th><th>Finding Count</th></tr></thead>
-        <tbody>{risk_rows_html}</tbody>
-      </table>
-      <h3>Important Observations</h3>
-      <ul>{observations_html}</ul>
-    </section>
-
-    <section>
-      <h2>Findings Overview</h2>
-      <table>
-        <thead>
-          <tr><th>Finding ID</th><th>Title</th><th>Severity</th><th>Determination</th><th>Flagged Records</th><th>Financial Exposure</th></tr>
-        </thead>
-        <tbody>{overview_rows_html}</tbody>
-      </table>
-    </section>
-
-    <section>
-      <h2>Detailed Audit Findings</h2>
-      {findings_cards_html}
-    </section>
-
-    <section>
-      <h2>AI-Generated Analysis &amp; Recommendations</h2>
-      {ai_banner}
-      <p><strong>Executive Explanation:</strong> {esc(ai.get('executive_explanation'))}</p>
-      <p><strong>Risk Interpretations:</strong> {esc(ai.get('risk_interpretations'))}</p>
-      <p><strong>Root-Cause Hypotheses (Clearly Labeled):</strong></p>
-      <ul>{hyps_html}</ul>
-      <p><strong>Actionable Recommendations:</strong></p>
-      <ul>{recs_html}</ul>
-      <p><strong>Final Audit Conclusion:</strong> {esc(ai.get('final_audit_conclusion'))}</p>
-    </section>
-
-    <footer>
-      AuditPilot Read-Only Audit Report | Deterministic audit check outputs remain the authoritative source of truth.
-    </footer>
+<section>
+  <h2>1. Executive Summary</h2>
+  <div class="kpis">
+    <div class="kpi"><span>Transactions analyzed</span><strong>{esc(summary.get('total_transactions_analyzed', 0))}</strong></div>
+    <div class="kpi"><span>Audit checks performed</span><strong>{esc(summary.get('audit_checks_performed', 0))}</strong></div>
+    <div class="kpi"><span>Findings reported</span><strong>{esc(summary.get('total_findings_reported', len(findings)))}</strong></div>
+    <div class="kpi"><span>Confirmed violations</span><strong>{esc(summary.get('confirmed_violation_count', 0))}</strong></div>
+    <div class="kpi"><span>Potential risks</span><strong>{esc(summary.get('potential_risk_count', 0))}</strong></div>
   </div>
+  <h3>Risk overview</h3>
+  <div class="risk-grid">{risk_cards}</div>
+  <h3>Important observations</h3>
+  <ul>{observations}</ul>
+</section>
+
+<section>
+  <h2>2. Key Findings</h2>
+  <p>Findings are ordered by severity. Financial exposure is the amount associated with the finding, not necessarily a confirmed loss.</p>
+  <table>
+    <thead><tr><th>ID</th><th>Finding</th><th>Severity</th><th>Records</th><th>Exposure</th></tr></thead>
+    <tbody>{overview_rows}</tbody>
+  </table>
+</section>
+
+<section>
+  <h2>3. Recommended Priority Actions</h2>
+  <ol>{actions_section}</ol>
+</section>
+
+<section>
+  <h2>4. Detailed Evidence Appendix</h2>
+  {evidence_cards}
+</section>
+
+<section>
+  <h2>5. AI Analysis</h2>
+  {ai_notice}
+  <h3>Executive explanation</h3>
+  <p>{esc(ai.get('executive_explanation', 'Not available.'))}</p>
+  <h3>Risk interpretations</h3>
+  <p>{esc(ai.get('risk_interpretations', 'Not available.'))}</p>
+  <h3>Root-cause hypotheses</h3>
+  <ul>{hypotheses}</ul>
+  <h3>Additional recommendations</h3>
+  <ul>{recommendations}</ul>
+  <h3>Conclusion</h3>
+  <p>{esc(ai.get('final_audit_conclusion', ''))}</p>
+</section>
+
+<footer>
+  AuditPilot | Audit flags require appropriate review and supporting evidence.
+  A flagged transaction or statistical screening result is not, by itself, proof of fraud.
+  Deterministic audit outputs remain the source of truth.
+</footer>
+</div>
 </body>
 </html>
 """
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(html_doc, encoding="utf-8")
     return output_path
 
 
+
+
+
 def export_report_pdf(report: dict[str, Any], output_path: Path) -> Path:
-    """Export a formatted multi-page PDF report with cover page, TOC, tables, and page numbers."""
+    """Export a structured PDF with an executive summary and evidence appendix."""
     if not isinstance(report, dict):
         raise ValueError("Report payload must be a dictionary.")
+
     safe = sanitize_report_data(report)
     meta = safe.get("metadata") or {}
     summary = safe.get("executive_summary") or {}
@@ -252,190 +355,199 @@ def export_report_pdf(report: dict[str, Any], output_path: Path) -> Path:
     risk_dist = summary.get("risk_distribution") or {}
 
     doc = AuditPdfDocument()
+    status = str(summary.get("overall_audit_status", "INCOMPLETE"))
 
-    # --- Page 1: Cover Page ---
+    # Page 1: Cover
     cover = doc.new_page()
-    cover.rect(0, PAGE_HEIGHT - 230.0, PAGE_WIDTH, 230.0, fill_rgb=(0.08, 0.19, 0.34))
-    cover.text(MARGIN_LEFT, PAGE_HEIGHT - 95.0, "AUDITPILOT", font=FONT_BOLD, size=28.0, rgb=(1.0, 1.0, 1.0))
+    cover.rect(0, PAGE_HEIGHT - 220, PAGE_WIDTH, 220, fill_rgb=(0.08, 0.19, 0.34))
     cover.text(
-        MARGIN_LEFT,
-        PAGE_HEIGHT - 128.0,
-        "AI-Powered Financial Audit & Risk Copilot",
-        font=FONT_REGULAR,
-        size=14.0,
-        rgb=(0.82, 0.88, 0.96),
+        MARGIN_LEFT, PAGE_HEIGHT - 85, "AUDITPILOT",
+        font=FONT_BOLD, size=28, rgb=(1, 1, 1),
     )
     cover.text(
-        MARGIN_LEFT,
-        PAGE_HEIGHT - 164.0,
-        "Automated Financial Audit Report",
-        font=FONT_BOLD,
-        size=18.0,
-        rgb=(0.95, 0.97, 1.0),
+        MARGIN_LEFT, PAGE_HEIGHT - 120, "Financial Audit & Risk Report",
+        font=FONT_REGULAR, size=16, rgb=(0.85, 0.90, 0.97),
     )
 
-    status_label = str(summary.get("overall_audit_status", "INCOMPLETE"))
-    status_rgb = (0.75, 0.14, 0.14) if status_label == "ATTENTION_REQUIRED" else (0.14, 0.45, 0.24)
-    cover.rect(MARGIN_LEFT, PAGE_HEIGHT - 280.0, 210.0, 28.0, fill_rgb=status_rgb)
+    status_rgb = (
+        (0.75, 0.14, 0.14) if status == "ATTENTION_REQUIRED"
+        else (0.65, 0.40, 0.05) if status == "REVIEW_RECOMMENDED"
+        else (0.14, 0.45, 0.24)
+    )
+    cover.rect(MARGIN_LEFT, PAGE_HEIGHT - 275, 230, 30, fill_rgb=status_rgb)
     cover.text(
-        MARGIN_LEFT + 12.0,
-        PAGE_HEIGHT - 270.0,
-        f"STATUS: {status_label}",
-        font=FONT_BOLD,
-        size=11.0,
-        rgb=(1.0, 1.0, 1.0),
+        MARGIN_LEFT + 12, PAGE_HEIGHT - 265, f"STATUS: {status}",
+        font=FONT_BOLD, size=11, rgb=(1, 1, 1),
     )
 
-    # Metadata box on Cover
-    cover.rect(
-        MARGIN_LEFT,
-        320.0,
-        CONTENT_WIDTH,
-        190.0,
-        fill_rgb=(0.96, 0.97, 0.99),
-        stroke_rgb=(0.78, 0.83, 0.89),
-        line_width=0.8,
-    )
     cover_rows = [
         ("Report ID", str(meta.get("report_id", "N/A"))),
-        ("Generated At (UTC)", str(meta.get("generated_at", "N/A"))),
-        (
-            "Audit Period",
-            f"{(meta.get('audit_period') or {}).get('start', 'N/A')} to "
-            f"{(meta.get('audit_period') or {}).get('end', 'N/A')}",
-        ),
-        ("Transactions Analyzed", f"{summary.get('total_transactions_analyzed', 0):,}"),
-        ("Audit Checks Performed", str(summary.get("audit_checks_performed", 0))),
-        ("Flagged Findings", str(summary.get("flagged_findings_count", 0))),
-        ("AI Commentary", str(ai.get("status", "UNAVAILABLE"))),
+        ("Generated (UTC)", str(meta.get("generated_at", "N/A"))),
+        ("Transactions", f"{summary.get('total_transactions_analyzed', 0):,}"),
+        ("Audit checks", str(summary.get("audit_checks_performed", 0))),
+        ("Findings", str(summary.get("total_findings_reported", len(findings)))),
+        ("AI commentary", str(ai.get("status", "UNAVAILABLE"))),
     ]
-    cy = 482.0
-    for label, val in cover_rows:
-        cover.text(MARGIN_LEFT + 16.0, cy, f"{label}:", font=FONT_BOLD, size=10.0, rgb=(0.14, 0.24, 0.38))
-        cover.text(MARGIN_LEFT + 175.0, cy, val[:58], font=FONT_REGULAR, size=10.0, rgb=(0.18, 0.20, 0.26))
-        cy -= 22.0
+    y = PAGE_HEIGHT - 345
+    for label, value in cover_rows:
+        cover.text(
+            MARGIN_LEFT, y, label, font=FONT_BOLD, size=10,
+            rgb=(0.14, 0.24, 0.38),
+        )
+        cover.text(
+            MARGIN_LEFT + 150, y, value[:65], font=FONT_REGULAR,
+            size=10, rgb=(0.18, 0.20, 0.26),
+        )
+        y -= 25
 
-    # --- Page 2: Table of Contents placeholder ---
+    # Page 2: Keep the established TOC heading for report compatibility.
     toc_page = doc.new_page()
+    toc_page.text(
+        MARGIN_LEFT, PAGE_HEIGHT - 72, "Table of Contents",
+        font=FONT_BOLD, size=16, rgb=(0.08, 0.19, 0.34),
+    )
+    toc_page.line(
+        MARGIN_LEFT, PAGE_HEIGHT - 80,
+        PAGE_WIDTH - MARGIN_RIGHT, PAGE_HEIGHT - 80,
+        rgb=(0.18, 0.38, 0.62), width=1,
+    )
 
-    # --- Page 3+: Body Sections ---
+    # Page 3+: Executive summary
     doc.new_page()
-    doc.draw_heading("1. Executive Summary & Risk Distribution", level=1)
+    doc.draw_heading("1. Audit at a Glance", level=1)
     doc.draw_table(
-        ["Metric", "Value"],
+        ["Measure", "Result"],
         [
-            ["Total Transactions Analyzed", f"{summary.get('total_transactions_analyzed', 0):,}"],
-            ["Audit Checks Performed", str(summary.get("audit_checks_performed", 0))],
-            ["Flagged Findings", str(summary.get("flagged_findings_count", 0))],
-            ["Confirmed Violations", str(summary.get("confirmed_violation_count", 0))],
-            ["Potential Risks / Exceptions", str(summary.get("potential_risk_count", 0))],
-            ["Overall Audit Status", status_label],
+            ["Transactions analyzed", f"{summary.get('total_transactions_analyzed', 0):,}"],
+            ["Audit checks performed", str(summary.get("audit_checks_performed", 0))],
+            ["Total findings", str(summary.get("total_findings_reported", len(findings)))],
+            ["Confirmed violations", str(summary.get("confirmed_violation_count", 0))],
+            ["Potential risks", str(summary.get("potential_risk_count", 0))],
+            ["Overall status", status],
         ],
         [240.0, CONTENT_WIDTH - 240.0],
     )
 
-    doc.draw_heading("Risk Distribution", level=2)
+    doc.draw_heading("2. Risk Overview", level=1)
     doc.draw_table(
-        ["Severity Level", "Number of Findings"],
-        [[level, str(risk_dist.get(level, 0))] for level in ("Critical", "High", "Medium", "Low")],
+        ["Severity", "Finding Count"],
+        [
+            [level, str(risk_dist.get(level, 0))]
+            for level in ("Critical", "High", "Medium", "Low")
+        ],
         [240.0, CONTENT_WIDTH - 240.0],
     )
 
     doc.draw_heading("Important Observations", level=2)
-    for obs in summary.get("important_observations") or []:
-        doc.draw_paragraph(f"* {obs}", size=9.5, indent=6.0)
+    for observation in summary.get("important_observations") or []:
+        doc.draw_paragraph(f"* {observation}", size=9.5, indent=6)
 
-    doc.draw_heading("2. Findings Summary Table", level=1)
+    # Findings overview
+    doc.draw_heading("3. Key Findings", level=1)
     if findings:
-        summary_rows = []
-        for f in findings:
-            exp = f.get("financial_exposure")
-            exp_str = f"INR {exp:,.2f}" if isinstance(exp, (int, float)) else "N/A"
-            summary_rows.append([
-                f.get("finding_id", ""),
-                f.get("risk_severity", ""),
-                f.get("determination", ""),
-                str((f.get("evidence") or {}).get("flagged_count", 0)),
-                exp_str,
+        rows = []
+        for finding in findings:
+            exposure = finding.get("financial_exposure")
+            exposure_text = (
+                f"INR {exposure:,.2f}"
+                if isinstance(exposure, (int, float)) and not isinstance(exposure, bool)
+                else "N/A"
+            )
+            rows.append([
+                str(finding.get("finding_id", "")),
+                str(finding.get("risk_severity", "")),
+                str((finding.get("evidence") or {}).get("flagged_count", 0)),
+                exposure_text,
             ])
         doc.draw_table(
-            ["Finding ID", "Severity", "Determination", "Count", "Exposure"],
-            summary_rows,
-            [155.0, 62.0, 125.0, 48.0, CONTENT_WIDTH - 390.0],
-            font_size=8.0,
+            ["Finding ID", "Severity", "Records", "Exposure"],
+            rows,
+            [135.0, 90.0, 65.0, CONTENT_WIDTH - 290.0],
+            font_size=8.5,
         )
     else:
         doc.draw_paragraph("No audit findings were recorded.")
 
-    doc.draw_heading("3. Detailed Audit Findings", level=1)
-    for f in findings:
-        doc.draw_finding_block(f)
+    # Priority actions
+    doc.draw_heading("4. Recommended Priority Actions", level=1)
+    priority = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
+    ordered = sorted(
+        findings,
+        key=lambda item: priority.get(item.get("risk_severity", "Low"), 4),
+    )
+    action_count = 0
+    for finding in ordered:
+        if finding.get("risk_severity") not in ("Critical", "High"):
+            continue
+        actions = finding.get("recommended_investigation_action") or []
+        if actions:
+            doc.draw_paragraph(
+                f"{finding.get('title', 'Finding')}:",
+                size=9.5, bold=True,
+            )
+            for action in actions:
+                doc.draw_paragraph(f"* {action}", size=9.0, indent=8)
+                action_count += 1
 
-    doc.draw_heading("4. AI-Generated Analysis & Recommendations", level=1)
+    if action_count == 0:
+        doc.draw_paragraph("No critical or high-priority actions were recorded.")
+
+    # Detailed evidence appendix
+    doc.draw_heading("5. Detailed Evidence Appendix", level=1)
+    doc.draw_paragraph(
+        "The following sections contain finding descriptions, evidence, "
+        "affected records, policy references and investigation actions.",
+        size=9.5,
+    )
+    for finding in ordered:
+        doc.draw_finding_block(finding)
+
+    # AI analysis
+    doc.draw_heading("6. AI Analysis", level=1)
     if not ai.get("available", False):
         doc.draw_paragraph(
             f"[AI COMMENTARY UNAVAILABLE] {ai.get('unavailable_reason', '')}",
-            size=9.5,
-            bold=True,
-            rgb=(0.68, 0.32, 0.04),
+            size=9.5, bold=True, rgb=(0.68, 0.32, 0.04),
         )
+
     doc.draw_heading("Executive Explanation", level=2)
     doc.draw_paragraph(ai.get("executive_explanation", ""))
 
     doc.draw_heading("Risk Interpretations", level=2)
     doc.draw_paragraph(ai.get("risk_interpretations", ""))
 
-    doc.draw_heading("Root-Cause Hypotheses (Clearly Labeled)", level=2)
-    for hyp in ai.get("root_cause_hypotheses") or []:
-        doc.draw_paragraph(f"* {hyp}", size=9.5, indent=6.0)
+    doc.draw_heading("Root-Cause Hypotheses", level=2)
+    for hypothesis in ai.get("root_cause_hypotheses") or []:
+        doc.draw_paragraph(f"* {hypothesis}", size=9.5, indent=6)
 
-    doc.draw_heading("Actionable Recommendations", level=2)
-    for rec in ai.get("actionable_recommendations") or []:
-        doc.draw_paragraph(f"* {rec}", size=9.5, indent=6.0)
+    doc.draw_heading("Additional Recommendations", level=2)
+    for recommendation in ai.get("actionable_recommendations") or []:
+        doc.draw_paragraph(f"* {recommendation}", size=9.5, indent=6)
 
-    doc.draw_heading("Final Audit Conclusion", level=2)
+    doc.draw_heading("Conclusion", level=2)
     doc.draw_paragraph(ai.get("final_audit_conclusion", ""), bold=True)
 
-    # Populate Table of Contents on Page 2 using exact recorded page numbers
-    toc_page.text(
-        MARGIN_LEFT,
-        PAGE_HEIGHT - 72.0,
-        "Table of Contents",
-        font=FONT_BOLD,
-        size=16.0,
-        rgb=(0.08, 0.19, 0.34),
-    )
-    toc_page.line(
-        MARGIN_LEFT,
-        PAGE_HEIGHT - 80.0,
-        PAGE_WIDTH - MARGIN_RIGHT,
-        PAGE_HEIGHT - 80.0,
-        rgb=(0.18, 0.38, 0.62),
-        width=1.0,
-    )
-    ty = PAGE_HEIGHT - 110.0
-    for title, page_num in doc.toc_entries:
-        toc_page.text(MARGIN_LEFT, ty, title, font=FONT_REGULAR, size=11.0, rgb=(0.14, 0.18, 0.24))
+    # Fill TOC after all sections have registered their page numbers.
+    y = PAGE_HEIGHT - 112
+    for title, page_number in doc.toc_entries:
+        if y < 70:
+            break
         toc_page.text(
-            PAGE_WIDTH - MARGIN_RIGHT - 45.0,
-            ty,
-            f"Page {page_num}",
-            font=FONT_BOLD,
-            size=10.5,
-            rgb=(0.18, 0.38, 0.62),
+            MARGIN_LEFT, y, title[:70],
+            font=FONT_REGULAR, size=10.5, rgb=(0.14, 0.18, 0.24),
         )
-        toc_page.line(
-            MARGIN_LEFT,
-            ty - 6.0,
-            PAGE_WIDTH - MARGIN_RIGHT,
-            ty - 6.0,
-            rgb=(0.90, 0.92, 0.95),
-            width=0.4,
+        toc_page.text(
+            PAGE_WIDTH - MARGIN_RIGHT - 48, y, f"Page {page_number}",
+            font=FONT_BOLD, size=10, rgb=(0.18, 0.38, 0.62),
         )
-        ty -= 26.0
+        y -= 25
 
-    doc.add_running_headers_and_footers(f"AuditPilot Report ({meta.get('report_id', '')})")
+    doc.add_running_headers_and_footers(
+        f"AuditPilot Report ({meta.get('report_id', '')})"
+    )
     return doc.write(output_path)
+
+
 
 
 def generate_and_save_reports(

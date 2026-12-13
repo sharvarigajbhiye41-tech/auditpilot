@@ -13,6 +13,8 @@ const money = (value) =>
 
 const number = (value) => Number(value || 0).toLocaleString('en-IN')
 
+const EMPTY_VENDORS = []
+
 function VendorRisks() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -40,10 +42,12 @@ function VendorRisks() {
   }
 
   useEffect(() => {
+    // Load vendor risk data when this page is first opened.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadVendors()
   }, [])
 
-  const vendors = data?.vendors || []
+  const vendors = data?.vendors ?? EMPTY_VENDORS
 
   const filteredVendors = useMemo(() => {
     return vendors.filter((vendor) => {

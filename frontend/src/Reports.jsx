@@ -75,6 +75,8 @@ export default function Reports() {
   }
 
   useEffect(() => {
+    // Load the report list when the page is first opened.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadReports()
   }, [])
 

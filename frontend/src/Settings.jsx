@@ -95,6 +95,8 @@ function Settings() {
   }
 
   useEffect(() => {
+    // Load the current server settings when the page is first opened.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadSettings()
   }, [])
 
