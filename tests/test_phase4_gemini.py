@@ -28,7 +28,7 @@ from auditpilot.tools.risk_engine import build_risk_classification
 class GroundedAuditQaLlm(BaseLlm):
     """Deterministic BaseLlm test double that executes real ADK tools and answers Q&A."""
 
-    model: str = "gemini-2.5-flash"
+    model: str = "gemini-3.5-flash-lite"
     return_empty_on_lead: bool = False
     attempt_secret_leak: bool = False
 
@@ -166,18 +166,18 @@ def test_gemini_config_loads_without_exposing_secrets(monkeypatch):
     """Verify GeminiConfig reads env vars safely without exposing raw keys."""
     monkeypatch.setenv("GOOGLE_API_KEY", "AIzaTestFakeKey1234567890123456")
     monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "false")
-    monkeypatch.setenv("AUDITPILOT_GEMINI_MODEL", "gemini-2.5-flash")
+    monkeypatch.setenv("AUDITPILOT_GEMINI_MODEL", "gemini-3.5-flash-lite")
 
     cfg = load_gemini_config(load_env=False)
     assert cfg.is_configured is True
     assert cfg.has_api_key is True
     assert cfg.auth_mode == "gemini_api_key"
-    assert cfg.model_name == "gemini-2.5-flash"
+    assert cfg.model_name == "gemini-3.5-flash-lite"
     assert "AIzaTestFakeKey" not in json.dumps(cfg.model_dump())
 
     model = create_gemini_model(cfg, require_credentials=True)
     assert isinstance(model, Gemini)
-    assert model.model == "gemini-2.5-flash"
+    assert model.model == "gemini-3.5-flash-lite"
 
 
 def test_vertex_ai_config_validation(monkeypatch):

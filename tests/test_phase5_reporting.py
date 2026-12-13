@@ -20,7 +20,7 @@ from auditpilot.tools import audit_checks
 class ScriptedReportLlm(BaseLlm):
     """Deterministic BaseLlm test double producing structured AI audit analysis."""
 
-    model: str = "gemini-2.5-flash"
+    model: str = "gemini-3.5-flash-lite"
     mode: str = "structured_json"
 
     @staticmethod
